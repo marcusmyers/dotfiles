@@ -22,7 +22,7 @@ remove_retired_link() {
         local link
         link="$(readlink "$target")"
         case "$link" in
-            "$DOTFILES_DIR"/*|*dot-zshrc|*dot-tmux.conf|*p10k.zsh)
+            "$DOTFILES_DIR"/*|*dot-tmux.conf|*p10k.zsh)
                 rm "$target"
                 ;;
         esac
@@ -96,7 +96,8 @@ link_macos_nushell_config() {
     done
 }
 
-remove_retired_link "$HOME/.zshrc"
+prepare_managed_file "$DOTFILES_DIR/dot-zshrc" "$HOME/.zshrc"
+prepare_managed_file "$DOTFILES_DIR/dot-zlogin" "$HOME/.zlogin"
 remove_retired_link "$HOME/.tmux.conf"
 remove_retired_link "$HOME/.p10k.zsh"
 remove_retired_link "$HOME/p10k.zsh"
@@ -111,6 +112,6 @@ prepare_managed_file "$DOTFILES_DIR/dot-gitignore" "$HOME/.gitignore"
 stow --dir "$DOTFILES_DIR" --target "$HOME" --restow --no-folding .
 link_macos_nushell_config
 
-if [ "$(uname -s)" = "Linux" ] && [ -x "$HOME/.config/nushell/sync-omarchy-nushell" ]; then
+if command -v nu >/dev/null && [ "$(uname -s)" = "Linux" ] && [ -x "$HOME/.config/nushell/sync-omarchy-nushell" ]; then
     "$HOME/.config/nushell/sync-omarchy-nushell"
 fi

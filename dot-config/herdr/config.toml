@@ -6,7 +6,7 @@ name = "solarized"
 
 auto_switch = false
 [terminal]
-default_shell = "nu"
+default_shell = "zsh"
 shell_mode = "auto"
 new_cwd = "follow"
 

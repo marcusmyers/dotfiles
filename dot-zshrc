@@ -1,0 +1,179 @@
+# Interactive Zsh — linked by Stow. Keep private overrides outside this repo.
+export DOTFILES=${${(%):-%x}:A:h}
+# Persistent Herdr servers can retain the old shell after a login-shell change.
+if [[ -n $HERDR_PANE_ID && ${SHELL:t} == nu && -n $commands[zsh] ]]; then
+  export SHELL=$commands[zsh]
+fi
+export EDITOR=nvim VISUAL=nvim SUDO_EDITOR=nvim DEFAULT_USER=$USER
+export COMPOSER_HOME=$HOME/.composer
+if [[ $OSTYPE == darwin* ]]; then
+  export PROJECTS=${PROJECTS:-$HOME/Documents/Code}
+else
+  export PROJECTS=${PROJECTS:-$HOME/Code}
+fi
+typeset -U path PATH
+path=($HOME/.local/bin $HOME/.bin $HOME/.bm $COMPOSER_HOME/vendor/bin
+      $HOME/.config/composer/vendor/bin /usr/local/go/bin /opt/homebrew/{bin,sbin} /usr/local/bin $path)
+if [[ -d /usr/share/omarchy ]]; then
+  export OMARCHY_PATH=${OMARCHY_PATH:-/usr/share/omarchy}
+  path+=($OMARCHY_PATH/bin)
+  export BAT_THEME=ansi BROWSER=${BROWSER:-omarchy-launch-browser} MANROFFOPT=-c
+  export MANPAGER="sh -c 'col -bx | bat -l man -p'"
+fi
+
+HISTFILE=$HOME/.zsh_history
+HISTSIZE=120000 SAVEHIST=100000
+setopt SHARE_HISTORY HIST_IGNORE_ALL_DUPS HIST_IGNORE_SPACE HIST_REDUCE_BLANKS HIST_FCNTL_LOCK
+bindkey -v
+KEYTIMEOUT=10
+bindkey '^?' backward-delete-char
+bindkey '^A' beginning-of-line
+bindkey '^E' end-of-line
+bindkey '^R' history-incremental-search-backward
+autoload -Uz compinit
+compinit -i
+zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}' 'r:|[._-]=* r:|=*' 'l:|=* r:|=*'
+zstyle ':completion:*' menu select
+
+# Resolve a direct path first, then a unique nested repository name.
+_project_list() {
+  [[ -d $PROJECTS ]] || return 1
+  (cd -q -- "$PROJECTS" && find . -name .git -prune -print | sed -e 's|^./||' -e 's|/\.git$||' | sort -u)
+}
+p() {
+  local target=$PROJECTS/${1:-} repo
+  local -a hits
+  if [[ ! -d $target ]]; then
+    for repo in "${(@f)$(_project_list)}"; do
+      [[ ${repo:t} == "$1" ]] && hits+=("$repo")
+    done
+    (( $#hits == 1 )) || { print -u2 -- "Project not found or ambiguous: $1 ${hits[*]}"; return 1; }
+    target=$PROJECTS/$hits[1]
+  fi
+  builtin cd -- "$target"
+}
+_projects() { local -a repos; repos=("${(@f)$(_project_list)}"); compadd -a repos; }
+compdef _projects p mycode
+alias mycode=p
+alias ..='cd ..' ...='cd ../..' ....='cd ../../..'
+zd() { if (( !$# )) || [[ -d $1 ]]; then builtin cd "$@"; else z "$@"; fi; }
+n() { if (( $# )); then nvim "$@"; else nvim .; fi; }
+ff() { fzf --preview 'bat --style=numbers --color=always -- {}' "$@"; }
+eff() { local item; item=$(ff) && "$EDITOR" "$item" "$@"; }
+sff() { local item; [[ -n $1 ]] && item=$(ff) && scp "$item" "$1"; }
+compress() { tar -czf "${1%/}.tar.gz" -- "${1%/}"; }
+decompress() { tar -xzf "$1"; }
+sys-open() { if [[ $OSTYPE == darwin* ]]; then open "$@"; else xdg-open "$@"; fi; }
+reload-shell() { exec zsh; }
+alias reload=reload-shell
+sail() { ./vendor/bin/sail "$@"; }
+vessel() { ./vessel "$@"; }
+artisan() { php artisan "$@"; }
+dc() { if (( $+commands[docker-compose] )); then docker-compose "$@"; else docker compose "$@"; fi; }
+dcr() { dc run --rm "$@"; }
+satis() { docker run --rm --init -it --user "$(id -u):$(id -g)" -v "$PWD:/build" -v "$COMPOSER_HOME:/composer" composer/satis "$@"; }
+
+if [[ -d ${OMARCHY_PATH:-/nonexistent}/default/bash/fns ]]; then
+  _omarchy_helper() {
+    bash --noprofile --norc -c 'for file in "$OMARCHY_PATH"/default/bash/fns/*; do source "$file"; done; "$@"' omarchy-zsh "$@"
+  }
+  for helper in iso2sd format-drive hdl hds hdlm hsl tdl tds tdlm tsl rsw lsw dsw fip dip lip ssh; do
+    functions[$helper]="_omarchy_helper $helper \"\$@\""
+  done
+  unset helper
+  _omarchy_routes() {
+    local -a opts
+    opts=("${(@f)$(omarchy commands --json | jq -r --arg prefix "${(j: :)words[1,CURRENT-1]} " '.commands[].route | select(startswith($prefix)) | ltrimstr($prefix) | split(" ")[0]' | sort -u)}")
+    compadd -a opts
+  }
+  compdef _omarchy_routes omarchy
+fi
+ga() {
+  [[ -n $1 ]] || return 1
+  local dest="../${PWD:t}--${1//\//-}"
+  git worktree add -b "$1" "$dest" && cd -- "$dest"
+}
+gd() {
+  local here=$PWD root primary branch changes
+  root=$(git rev-parse --show-toplevel) || return 1
+  [[ $here -ef $root ]] || return 1
+  IFS= read -r -d '' primary < <(git worktree list --porcelain -z) || return 1
+  primary=${primary#worktree }
+  [[ -d $primary && ! $root -ef $primary ]] || return 1
+  branch=$(git symbolic-ref --quiet --short HEAD) || return 1
+  git -C "$primary" merge-base --is-ancestor "refs/heads/$branch" HEAD || return 1
+  changes=$(git status --porcelain --untracked-files=normal --ignore-submodules=none) || return 1
+  [[ -z $changes ]] || return 1
+  gum confirm "Remove $here and its merged branch $branch?" || return 1
+  cd -- "$primary" || return 1
+  if ! git worktree remove -- "$root"; then
+    cd -- "$here"
+    return 1
+  fi
+  git branch -d -- "$branch"
+}
+
+(( $+commands[mise] )) && eval "$(mise activate zsh)"
+(( $+commands[zoxide] )) && eval "$(zoxide init zsh)"
+(( $+commands[direnv] )) && eval "$(direnv hook zsh)"
+if [[ -t 0 && -o zle && -z $ZSH_EXECUTION_STRING ]] && (( $+commands[fzf] )); then source <(fzf --zsh 2>/dev/null); fi
+if (( $+commands[oh-my-posh] )) && [[ -r ~/.config/oh-my-posh/mark.json ]]; then
+  eval "$(oh-my-posh init zsh --config ~/.config/oh-my-posh/mark.json)"
+elif (( $+commands[starship] )); then
+  eval "$(starship init zsh)"
+fi
+
+alias ll='eza -lh --group-directories-first --icons=auto'
+alias lla='eza -lha --group-directories-first --icons=auto'
+alias lt='eza --tree --level=2 --long --icons --git'
+alias lta='eza --tree --level=2 --long --icons --git -a'
+alias a='omarchy-agent --inline'
+alias c='opencode --auto'
+alias d=docker
+alias r=rails
+alias t='tmux new-session -A -s Work'
+alias ic='tdl c'
+alias ix='tdl cx'
+alias icx='tdl c cx'
+alias g=git
+alias gcm='git commit -m'
+alias gcam='git commit -a -m'
+alias gcad='git commit -a --amend'
+alias cls=clear
+alias e=exit
+alias tf='tail -f'
+alias gl='git pull --prune'
+alias glog='git log --graph --pretty="format:%C(red)%h%Creset %an: %s - %C(yellow)%d%Creset %C(green)(%cr)%Creset" --abbrev-commit --date=relative'
+alias gp='git push origin HEAD'
+alias gdiff='git diff'
+alias gc='git commit -v'
+alias gca='git commit -a'
+alias gco='git checkout'
+alias gcb='git copy-branch-name'
+alias gb='git branch'
+alias gs='git status -sb'
+alias gst='git status'
+alias dm=docker-machine
+alias dma='docker-machine active'
+alias dclean='docker container prune'
+alias diclean='docker image prune -a'
+alias pa=artisan
+alias tinker='php artisan tinker'
+alias serve='php artisan serve'
+alias mfs='php artisan migrate:fresh --seed'
+alias h=herdr
+alias attack='siege -t20s -b -c1'
+alias cx=claude cy=codex
+(( $+commands[bat] )) && alias cat=bat
+[[ -r ~/.config/zsh/local.zsh ]] && source ~/.config/zsh/local.zsh
+export GOPATH=$PROJECTS/go
+path=($GOPATH/bin $path)
+for plugin in zsh-autosuggestions zsh-syntax-highlighting; do
+  for base in /usr/share/zsh/plugins /usr/share /opt/homebrew/share /usr/local/share; do
+    if [[ -r $base/$plugin/$plugin.zsh ]]; then
+      source "$base/$plugin/$plugin.zsh"
+      break
+    fi
+  done
+done
+unset plugin base

@@ -11,7 +11,9 @@ packages=(
     neovim
     nodejs
     npm
-    nushell
+    zsh
+    zsh-autosuggestions
+    zsh-syntax-highlighting
     php
     php-sqlite
     stow
@@ -35,7 +37,7 @@ for package in "${packages[@]}"; do
 done
 
 # Keep the existing prompt when this package is available in the configured
-# Arch/Omarchy repositories. Nushell has a good native prompt if it is not.
+# Arch/Omarchy repositories. Zsh has a native prompt if it is not.
 if pacman -Si oh-my-posh-bin >/dev/null 2>&1; then
     install_package oh-my-posh-bin
 fi

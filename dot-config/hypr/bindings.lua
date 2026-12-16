@@ -28,6 +28,11 @@ o.bind("SUPER + CTRL + SHIFT + S", "Screenshot", "omarchy-capture-screenshot")
 -- o.bind("SUPER + H", nil, "voxtype record toggle")
 -- o.bind("SUPER + PERIOD", nil, "omarchy-shell shell toggle omarchy.emojis")
 
+-- Main terminal: focus or attach the persistent Herdr workspace.
+-- Keep an independent terminal available for one-off shells and recovery.
+o.rebind("SUPER + RETURN", "Herdr workspace", { omarchy = "terminal-herdr" })
+o.rebind("SUPER + CTRL + RETURN", "Plain terminal", o.launch_terminal())
+
 -- Remote desktop:
 o.bind("SUPER + SHIFT + R", "Windows server .201", "omarchy launch terminal $HOME/.local/bin/connect-vn1")
 o.bind("SUPER + SHIFT + F2", "Windows server .202", "omarchy launch terminal $HOME/.local/bin/connect-vn2")
