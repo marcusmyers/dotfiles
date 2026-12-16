@@ -1,0 +1,28 @@
+[[ -o interactive && -t 1 && -z $ZSH_EXECUTION_STRING ]] || return 0
+_mark_banner() {
+  command cat <<'ART'
+MMMMMMMM               MMMMMMMM
+M:::::::M             M:::::::M
+M::::::::M           M::::::::M
+M:::::::::M         M:::::::::M
+M::::::::::M       M::::::::::M   ooooooooooo xxxxxxx      xxxxxxx
+M:::::::::::M     M:::::::::::M oo:::::::::::oox:::::x    x:::::x
+M:::::::M::::M   M::::M:::::::Mo:::::::::::::::ox:::::x  x:::::x
+M::::::M M::::M M::::M M::::::Mo:::::ooooo:::::o x:::::xx:::::x
+M::::::M  M::::M::::M  M::::::Mo::::o     o::::o  x::::::::::x
+M::::::M   M:::::::M   M::::::Mo::::o     o::::o   x::::::::x
+M::::::M    M:::::M    M::::::Mo::::o     o::::o   x::::::::x
+M::::::M     MMMMM     M::::::Mo::::o     o::::o  x::::::::::x
+M::::::M               M::::::Mo:::::ooooo:::::o x:::::xx:::::x
+M::::::M               M::::::Mo:::::::::::::::ox:::::x  x:::::x
+M::::::M               M::::::M oo:::::::::::oox:::::x    x:::::x
+MMMMMMMM               MMMMMMMM   ooooooooooo xxxxxxx      xxxxxxx
+ART
+  uname -sr
+  df -h / | awk 'NR==2 {print "Disk " $3 "/" $2}'
+  if (( $+commands[free] )); then free -h | awk '/^Mem:/ {print "Memory " $3 "/" $2}'; fi
+  uptime
+  print 'Greetings Mark, welcome back!'
+}
+if (( $+commands[lolcat] )); then _mark_banner | lolcat; else _mark_banner; fi
+unfunction _mark_banner

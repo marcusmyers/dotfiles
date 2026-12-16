@@ -10,9 +10,9 @@ usage() {
     cat <<'EOF'
 Usage: ./install [--set-shell]
 
-Install packages, safely link this repository into $HOME, and configure Nu and
-Herdr. Pass --set-shell to add Nu to /etc/shells and make it the login shell.
-Without that flag, run `nu` or `herdr` directly; Herdr still opens Nu panes.
+Install packages, safely link this repository into $HOME, and configure Zsh and
+Herdr. Pass --set-shell to add Zsh to /etc/shells and make it the login shell.
+Without that flag, run `zsh` or `herdr` directly; Herdr still opens Zsh panes.
 EOF
 }
 
@@ -57,7 +57,7 @@ install_platform_packages() {
                     ;;
                 *)
                     echo "Unsupported Linux distribution: ${PRETTY_NAME:-${ID:-unknown}}" >&2
-                    echo "Install git, curl, stow, nushell, and bat, then rerun this installer." >&2
+                    echo "Install git, curl, stow, zsh, and bat, then rerun this installer." >&2
                     exit 1
                     ;;
             esac
@@ -86,15 +86,15 @@ install_prompt() {
 set_login_shell() {
     "$SET_SHELL" || return 0
 
-    local nu_path
-    nu_path="$(command -v nu)"
-    if ! grep -Fxq "$nu_path" /etc/shells; then
-        echo "$nu_path" | sudo tee -a /etc/shells >/dev/null
+    local zsh_path
+    zsh_path="$(command -v zsh)"
+    if ! grep -Fxq "$zsh_path" /etc/shells; then
+        echo "$zsh_path" | sudo tee -a /etc/shells >/dev/null
     fi
 
-    if [ "${SHELL:-}" != "$nu_path" ]; then
-        chsh -s "$nu_path"
-        echo "Nu will be your login shell after you sign out and back in."
+    if [ "${SHELL:-}" != "$zsh_path" ]; then
+        chsh -s "$zsh_path"
+        echo "Zsh will be your login shell after you sign out and back in."
     fi
 }
 
@@ -109,12 +109,12 @@ if ! command -v stow >/dev/null 2>&1; then
     echo "GNU Stow was not installed successfully." >&2
     exit 1
 fi
-if ! command -v nu >/dev/null 2>&1; then
-    echo "Nushell was not installed successfully." >&2
+if ! command -v zsh >/dev/null 2>&1; then
+    echo "Zsh was not installed successfully." >&2
     exit 1
 fi
 
-# --no-folding keeps runtime files (Herdr logs, Nushell autoload files, etc.)
+# --no-folding keeps runtime files (Herdr logs, shell caches, etc.)
 # out of this repository by linking individual files instead of whole folders.
 "$DOTFILES_DIR/scripts/link-dotfiles" "$DOTFILES_DIR"
 
@@ -132,5 +132,5 @@ set_login_shell
 
 echo
 echo "Dotfiles are installed. Start with:"
-echo "  nu       # Nushell"
-echo "  herdr    # persistent Herdr workspace with Nu panes"
+echo "  zsh       # Zsh"
+echo "  herdr    # persistent Herdr workspace with Zsh panes"
